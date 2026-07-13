@@ -1,0 +1,58 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - index.html
+      - classes.js
+      - styles.css
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Build with Maven
+        run: mvn -B package
+
+      - name: Copy static files to repository root
+        run: |
+          cp target/generated-teavm/index.html .
+          cp target/generated-teavm/classes.js .
+          cp target/generated-teavm/styles.css .
+
+      - name: Commit root static files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html classes.js styles.css
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update GitHub Pages assets at repository root"
+            git push
+          fi
+
+      - name: Deploy to gh-pages branch
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: target/generated-teavm
+          branch: gh-pages
+          clean: true
+          single-commit: true
